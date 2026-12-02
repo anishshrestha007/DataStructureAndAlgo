@@ -403,16 +403,25 @@ svg {
 .file-link .tag {
   margin-left: auto;
 }
-.nav-projects a {
+.nav-projects a,
+.nav-projects button {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 8px;
+  width: 100%;
   padding: 4px 8px;
+  border: 0;
   border-radius: 6px;
+  background: none;
   color: var(--fg-muted);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
-.nav-projects a:hover {
+.nav-projects a:hover,
+.nav-projects button:hover {
   background: var(--bg-subtle);
   color: var(--fg);
 }

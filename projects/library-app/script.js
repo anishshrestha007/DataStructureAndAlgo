@@ -1,135 +1,290 @@
-let newform = document.getElementById("new-form");
-let reviews = document.getElementsByClassName("reviews")[0];
-let addBook = document.getElementById("add-book-button");
-let author = document.getElementById("author");
-let title = document.getElementById("title");
-let noOfPages = document.getElementById("noOfPages");
-let isRead = document.getElementById("is-read");
+// ---------- Data ----------
+
+let nextId = 1;
+function makeId() {
+  return window.crypto && crypto.randomUUID ? crypto.randomUUID() : "book-" + Date.now() + "-" + nextId++;
+}
 
 class Book {
-  constructor(
-    author = "UnKnown",
-    title = "UnKnown",
-    noOfPages = 0,
-    read = false
-  ) {
+  constructor(author = "Unknown", title = "Unknown", noOfPages = 0, read = false, id = makeId()) {
+    // Each book gets its own id, so two books may share a title and
+    // titles with quotes or spaces don't break anything.
+    this.id = id;
     this.author = author;
     this.title = title;
     this.noOfPages = noOfPages;
     this.read = read;
   }
+
+  toggleRead() {
+    this.read = !this.read;
+  }
 }
+
+const STORAGE_KEY = "library-app:books";
 
 class Library {
   constructor() {
     this.books = [];
   }
 
+  // Returns an error message, or null when the book was added.
   addBook(title, author, noOfPages, read) {
-    let newBook = new Book(author, title, noOfPages, read);
-    if (!this.hasSimilarBook(newBook)) {
-      this.books.push(newBook);
-      buildCard(newBook);
-    } else {
+    const newBook = new Book(author, title, noOfPages, read);
+    if (this.hasSimilarBook(newBook)) {
+      return `"${title}" by ${author} is already in your library.`;
     }
+    this.books.unshift(newBook); // newest first
+    this.save();
+    return null;
   }
 
-  removeBook(title) {
-    let bookIndex = this.books.findIndex((x) => x.title === title);
+  removeBook(id) {
+    const bookIndex = this.books.findIndex((x) => x.id === id);
     if (bookIndex >= 0) {
-      this.books.splice(bookIndex, 1);
+      const [removed] = this.books.splice(bookIndex, 1);
+      this.save();
+      return { book: removed, index: bookIndex };
+    }
+    return null;
+  }
+
+  restoreBook(book, index) {
+    this.books.splice(index, 0, book);
+    this.save();
+  }
+
+  getBook(id) {
+    return this.books.find((x) => x.id === id);
+  }
+
+  toggleRead(id) {
+    const book = this.getBook(id);
+    if (book) {
+      book.toggleRead();
+      this.save();
     }
   }
 
-  getBook(title) {
-    return this.books.find((x) => x.title === title);
-  }
-
+  // Same title and author (ignoring case and extra spaces) counts as a duplicate.
   hasSimilarBook(newBook) {
-    let hasBook = this.books.some((x) => x.title === newBook.title);
-    if (hasBook) {
-      console.log("Book with same title already exists!");
-    } else {
-      return hasBook;
+    const key = (b) => (b.title + "|" + b.author).trim().toLowerCase().replace(/\s+/g, " ");
+    return this.books.some((x) => key(x) === key(newBook));
+  }
+
+  stats() {
+    const read = this.books.filter((b) => b.read).length;
+    return { total: this.books.length, read, unread: this.books.length - read };
+  }
+
+  // localStorage keeps the library between visits. It can be blocked
+  // (private mode), so failures are ignored and the app still works.
+  save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.books));
+    } catch (e) {
+      /* not saved */
+    }
+  }
+
+  load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (!Array.isArray(saved)) return false;
+      this.books = saved.map((b) => new Book(b.author, b.title, b.noOfPages, b.read, b.id));
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 }
 
-function buildCard(newBook) {
-  reviews.innerHTML =
-    `<div class="box" id = '${newBook.title}'>
-  <div class="profile">
-    <img src="https://images.unsplash.com/photo-1648737965402-2b9c3f3eaa6f?ixlib=rb-1.2.1&ixid=MnwxMjA3fDF8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=870&q=80" alt="">
-    <div class="bio">
-      <h2>${newBook.title}</h2>
-      <h3>${newBook.author}</h3>
-      <h4>${newBook.noOfPages} pages</h4>
-      ${
-        newBook.read
-          ? `<div class="led-green" id = "led-icon" onclick= "handleReadClick('${newBook.title}')"></div>`
-          : `<div class="led-red" id = "led-icon" onclick= "handleReadClick('${newBook.title}')"></div>`
-      }
-      <button id="remove-book" onclick="handleBookRemove('${
-        newBook.title
-      }')">Remove</button>
-    </div>
-  </div>
-  <div class="qoute">
-    <p>
-      Lorem ipsum dolor psum dolor sit amet consectetur psum dolor sit amet consectetur sit amet consectetur adipisicing elit.
-    </p>
-  </div>
-</div>` + reviews.innerHTML;
+// ---------- Display ----------
+
+const list = document.getElementById("book-list");
+const emptyState = document.getElementById("empty-state");
+const statsElement = document.getElementById("stats");
+const filterButtons = document.querySelectorAll("[data-filter]");
+const dialog = document.getElementById("book-dialog");
+const form = document.getElementById("book-form");
+const formError = document.getElementById("form-error");
+const toast = document.getElementById("toast");
+
+let filter = "all";
+
+// A stable colour per title, so each "cover" looks different.
+function coverColour(title) {
+  let hash = 0;
+  for (const ch of title) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+  return `hsl(${hash} 55% 45%)`;
 }
 
-function handleReadClick(title) {
-  let currentBook = library.getBook(title);
-  let currentBookElement = document.getElementById(title);
-  let read = currentBook.read;
-  library.books = library.books.map((book) => {
-    if (book.title === title) {
-      return new Book(book.author, book.title, book.noOfPages, !read);
+// Cards are built with textContent, never innerHTML, so whatever the
+// user types is shown as plain text and can't inject HTML.
+function buildCard(book) {
+  const card = document.createElement("article");
+  card.className = "book" + (book.read ? " is-read" : "");
+  card.dataset.id = book.id;
+
+  const cover = document.createElement("div");
+  cover.className = "cover";
+  cover.style.setProperty("--cover", coverColour(book.title));
+  cover.setAttribute("aria-hidden", "true");
+  cover.textContent = book.title.charAt(0).toUpperCase();
+
+  const body = document.createElement("div");
+  body.className = "book-body";
+
+  const title = document.createElement("h2");
+  title.textContent = book.title;
+  const author = document.createElement("p");
+  author.className = "author";
+  author.textContent = book.author;
+  const pages = document.createElement("p");
+  pages.className = "pages";
+  pages.textContent = `${Number(book.noOfPages).toLocaleString()} pages`;
+
+  const actions = document.createElement("div");
+  actions.className = "book-actions";
+
+  const readButton = document.createElement("button");
+  readButton.type = "button";
+  readButton.className = "read-toggle";
+  readButton.dataset.action = "toggle";
+  readButton.setAttribute("aria-pressed", String(book.read));
+  readButton.textContent = book.read ? "Read" : "Not read yet";
+  readButton.setAttribute("aria-label", `${book.title}: ${book.read ? "read" : "not read yet"}. Toggle`);
+
+  const removeButton = document.createElement("button");
+  removeButton.type = "button";
+  removeButton.className = "remove";
+  removeButton.dataset.action = "remove";
+  removeButton.textContent = "Remove";
+  removeButton.setAttribute("aria-label", `Remove ${book.title}`);
+
+  actions.append(readButton, removeButton);
+  body.append(title, author, pages, actions);
+  card.append(cover, body);
+  return card;
+}
+
+// The page is always redrawn from library.books, so the data and
+// what you see can never drift apart.
+function render() {
+  const books = library.books.filter(
+    (b) => filter === "all" || (filter === "read" ? b.read : !b.read)
+  );
+  list.replaceChildren(...books.map(buildCard));
+
+  const { total, read, unread } = library.stats();
+  statsElement.textContent = `${total} ${total === 1 ? "book" : "books"} · ${read} read · ${unread} to read`;
+
+  filterButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === filter)));
+
+  document.getElementById("empty-wrap").hidden = books.length > 0;
+  document.getElementById("empty-add").hidden = total > 0;
+  emptyState.textContent =
+    total === 0
+      ? "Your library is empty. Add your first book to get started."
+      : filter === "read"
+        ? "You haven't marked any books as read yet."
+        : "Nothing left to read. Nice work!";
+}
+
+let toastTimer;
+function showToast(message, undo) {
+  toast.replaceChildren(document.createTextNode(message));
+  if (undo) {
+    const undoButton = document.createElement("button");
+    undoButton.type = "button";
+    undoButton.textContent = "Undo";
+    undoButton.addEventListener("click", () => {
+      undo();
+      hideToast();
+    });
+    toast.append(undoButton);
+  }
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast() {
+  toast.hidden = true;
+}
+
+// ---------- Events ----------
+
+list.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-action]");
+  if (!button) return;
+  const id = button.closest(".book").dataset.id;
+
+  if (button.dataset.action === "toggle") {
+    library.toggleRead(id);
+    render();
+    list.querySelector(`[data-id="${CSS.escape(id)}"] .read-toggle`)?.focus();
+  } else if (button.dataset.action === "remove") {
+    const removed = library.removeBook(id);
+    render();
+    if (removed) {
+      showToast(`Removed "${removed.book.title}".`, () => {
+        library.restoreBook(removed.book, removed.index);
+        render();
+      });
     }
-    return book;
-  });
-  let ledClass = read ? "led-red" : "led-green";
-  let ledCurrentClass = read ? "led-green" : "led-red";
-  currentBookElement.getElementsByClassName(ledCurrentClass)[0].className =
-    ledClass;
-}
+  }
+});
 
-function handleBookRemove(title) {
-  library.removeBook(title);
-  let currentBook = document.getElementById(title);
-  currentBook.remove();
-}
-
-function handleBookSave(e) {
-  library.addBook(title.value, author.value, noOfPages.value, isRead.checked);
-
-  reviews.style.display = "";
-  addBook.style.display = "";
-  newform.style.display = "none";
-}
-
-function handleBookSaveCancel(e) {
-  reviews.style.display = "";
-  addBook.style.display = "";
-  newform.style.display = "none";
-}
+filterButtons.forEach((button) =>
+  button.addEventListener("click", () => {
+    filter = button.dataset.filter;
+    render();
+  })
+);
 
 function handleAddBook() {
-  title.value = "";
-  author.value = "";
-  noOfPages.value = "";
-  isRead.checked = false;
-  reviews.style.display = "none";
-  addBook.style.display = "none";
-  newform.style.display = "";
+  form.reset();
+  formError.hidden = true;
+  dialog.showModal();
+  form.elements.title.focus();
 }
 
-let library = new Library();
+document.getElementById("add-book-button").addEventListener("click", handleAddBook);
+document.getElementById("empty-add").addEventListener("click", handleAddBook);
+document.getElementById("cancel-button").addEventListener("click", () => dialog.close());
 
-library.addBook("Harry Potter", "Simon Wilson", 5248, false);
-library.addBook("Song of Ice and Fire", "Robert RR Martin", 6521, true);
-library.addBook("Game of Thrones", "George X Marley", 8959, true);
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  // Browser validation (required, min, max) shows its own messages.
+  if (!form.reportValidity()) return;
+
+  const title = form.elements.title.value.trim();
+  const author = form.elements.author.value.trim();
+  const pages = Number(form.elements.noOfPages.value);
+  const read = form.elements.read.checked;
+
+  const error = library.addBook(title, author, pages, read);
+  if (error) {
+    formError.textContent = error;
+    formError.hidden = false;
+    form.elements.title.focus();
+    return;
+  }
+
+  dialog.close();
+  if (filter !== "all") filter = "all";
+  render();
+  showToast(`Added "${title}".`);
+});
+
+// ---------- Start ----------
+
+const library = new Library();
+
+// Sample books only on the very first visit.
+if (!library.load()) {
+  library.addBook("Harry Potter and the Philosopher's Stone", "J. K. Rowling", 223, true);
+  library.addBook("A Game of Thrones", "George R. R. Martin", 694, true);
+  library.addBook("The Hobbit", "J. R. R. Tolkien", 310, false);
+}
+render();

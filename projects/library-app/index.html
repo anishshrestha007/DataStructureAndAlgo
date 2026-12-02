@@ -1,44 +1,71 @@
-<html>
+<!doctype html>
+<html lang="en">
   <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
 
   <body>
-    <div class="container">
-      <h1>Library App</h1>
-      <button
-        class="add-book-button"
-        id="add-book-button"
-        onclick="handleAddBook()"
-      >
-        Add Book
-      </button>
-      <div class="reviews"></div>
-    </div>
-    <div style="display: none" id="new-form">
-      <h2 class="header">Add New Book</h2>
-      <div>
-        <input type="text" name="title" id="title" placeholder="Book Title" />
-        <input
-          type="text"
-          name="author"
-          id="author"
-          placeholder="Book Author"
-        />
-        <input
-          type="text"
-          name="noOfPages"
-          id="noOfPages"
-          placeholder="No of Pages"
-        />
+    <main class="container">
+      <header class="page-header">
+        <div>
+          <h1>My Library</h1>
+          <p id="stats" class="stats" aria-live="polite"></p>
+        </div>
+        <button class="btn primary" id="add-book-button" type="button">+ Add book</button>
+      </header>
 
-        <label for="is-read"> Read</label>
-        <input type="checkbox" id="is-read" name="notify" />
-
-        <button onclick="handleBookSave(event)">Save</button>
-        <button onclick="handleBookSaveCancel(event)">Cancel</button>
+      <div class="filters" role="group" aria-label="Show">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="unread" aria-pressed="false">To read</button>
+        <button type="button" data-filter="read" aria-pressed="false">Read</button>
       </div>
-    </div>
+
+      <section id="book-list" class="book-list" aria-label="Books"></section>
+
+      <div class="empty" id="empty-wrap" hidden>
+        <p id="empty-state"></p>
+        <button class="btn primary" id="empty-add" type="button" hidden>Add a book</button>
+      </div>
+    </main>
+
+    <dialog id="book-dialog" aria-labelledby="dialog-title">
+      <form id="book-form" novalidate>
+        <h2 id="dialog-title">Add a book</h2>
+
+        <label class="field">
+          <span>Title</span>
+          <input type="text" name="title" required maxlength="120" autocomplete="off" />
+        </label>
+
+        <label class="field">
+          <span>Author</span>
+          <input type="text" name="author" required maxlength="80" autocomplete="off" />
+        </label>
+
+        <label class="field">
+          <span>Number of pages</span>
+          <input type="number" name="noOfPages" required min="1" max="50000" step="1" inputmode="numeric" />
+        </label>
+
+        <label class="check">
+          <input type="checkbox" name="read" />
+          <span>I've read this book</span>
+        </label>
+
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn" id="cancel-button">Cancel</button>
+          <button type="submit" class="btn primary">Save book</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="./script.js"></script>
   </body>
-  <script src="./script.js"></script>
 </html>

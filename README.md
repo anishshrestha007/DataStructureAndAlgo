@@ -77,6 +77,11 @@ Files that use `require()` (`courses/codecademy/algorithms/`) only run in Node.
 
 `cd projects/<name>`, then `npm install`, then `npm start`.
 
+| Project | Node.js needed |
+| --- | --- |
+| `weather-app` | 22.15 or newer (webpack-dev-server 6) |
+| `cv-creator` | 22.22 or newer, or 24.15+ (Vite 8, Vitest 5) |
+
 **Weather App** needs a free key from [weatherapi.com](https://www.weatherapi.com/). Copy
 `projects/weather-app/.env.example` to `.env` in the same folder and put your key there. `.env` is gitignored, so
 the key stays out of the repo. Webpack injects it at build time, so it will still be visible in the built

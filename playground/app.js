@@ -14,12 +14,12 @@
     { name: "Tic Tac Toe", href: "projects/tic-tac-toe/Index.html", note: "HTML, CSS & JS" },
     {
       name: "Weather App",
-      cmd: "cd projects/weather-app && npm install && npm start",
+      cmd: "cd projects/weather-app; npm install; npm start",
       note: "Webpack app, needs a WeatherAPI key in .env",
     },
     {
       name: "CV Creator",
-      cmd: "cd projects/cv-creator && npm install && npm start",
+      cmd: "cd projects/cv-creator; npm install; npm start",
       note: "React app, runs with npm",
     },
   ];
@@ -202,12 +202,36 @@
       h("h2", { class: "nav-title", text: "Projects" }),
     ]);
     PROJECTS.forEach(function (p) {
-      if (!p.href) return;
+      if (p.href) {
+        projectSection.append(
+          h("a", { href: p.href, target: "_blank", rel: "noopener", title: "Open in a new tab" }, [
+            h("span", { text: p.name }),
+            h("small", { text: "↗" }),
+          ])
+        );
+        return;
+      }
+      // Projects that need npm can't open from here, so the item copies their start command.
       projectSection.append(
-        h("a", { href: p.href, target: "_blank", rel: "noopener" }, [
-          h("span", { text: p.name }),
-          h("small", { text: "↗" }),
-        ])
+        h(
+          "button",
+          {
+            type: "button",
+            title: p.cmd,
+            "aria-label": p.name + ": copy the command to start it",
+            onclick: function () {
+              copyText(p.cmd).then(
+                function () {
+                  toast("Copied. Paste it into a terminal: " + p.cmd);
+                },
+                function () {
+                  toast("Run in a terminal: " + p.cmd);
+                }
+              );
+            },
+          },
+          [h("span", { text: p.name }), h("small", { class: "tag", text: "npm" })]
+        )
       );
     });
     nav.append(projectSection);

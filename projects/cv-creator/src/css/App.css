@@ -1,0 +1,61 @@
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* ----- Printing: only the CV, on A4, with its colours ----- */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #resume-wrapper,
+  #resume-wrapper * {
+    visibility: visible;
+  }
+  #resume-wrapper {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 210mm;
+    max-width: none;
+    min-height: 297mm;
+    grid-template-columns: 66mm 1fr;
+    box-shadow: none;
+  }
+  .cv-scroll,
+  .review-paper {
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+  }
+  .cv-entry {
+    break-inside: avoid;
+  }
+  /* The Review step shows the CV scaled down to fit; print it at full size. */
+  .cv-preview-frame,
+  .cv-preview-page,
+  .review-preview {
+    position: static !important;
+    transform: none !important;
+    overflow: visible !important;
+    height: auto !important;
+    width: auto !important;
+    box-shadow: none !important;
+  }
+}
